@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@700&family=Hind+Siliguri:wght@400;600&display=swap">
+    <style>
+        /* ---------- Tokens ---------- */
+        :root {
+            --brick: #a8452f;
+            --brick-hover: #8f3826;
+            --ink: #1f2a5a;
+            --ink-soft: #56608a;
+            --line: #aab3d0;
+            --panel: #ffffff;
+            --error-color: #b3261e;
+            --ok-color: #1c7a4a;
+            --glow: #ffd978;
+
+            --font-display: 'Baloo Da 2', 'Hind Siliguri', 'Trebuchet MS', sans-serif;
+            --font-body: 'Hind Siliguri', 'Segoe UI', Tahoma, sans-serif;
+        }
+
+        /* The campus is recoloured for the time of day. JavaScript sets data-sky. */
+        .scene {
+            --sky-top: #4f9fd8;  --sky-low: #d8edf6;  --sun: #fff6cf;
+            --cloud: #ffffff;    --stone: #e8dac4;    --roof: #7d4031;
+            --wall: #b0583f;     --wall-dark: #a04c36;
+            --pane: #6d8ba6;     --glass-top: #33465f; --frame: #f3ebdd;
+            --hedge: #6f9a72;    --lawn: #6a9a4c;     --path: #d9c7a8;
+            --leaf: #477f3c;     --bloom: #dd3d22;    --bark: #64493a;
+            --iron: #23282f;     --clock: #fbf6e9;
+            --glow-strength: 0.12;
+        }
+        .scene[data-sky="dawn"] {
+            --sky-top: #7d9fd4;  --sky-low: #ffd8ba;  --sun: #ffe6a8;
+            --cloud: #fff0e4;    --stone: #ecd3bb;    --wall: #a9563f;
+            --wall-dark: #984a37; --pane: #c79c8c;    --glass-top: #4a5878;
+            --hedge: #7d9581;    --lawn: #658d50;     --path: #dabfa0;
+            --leaf: #44733f;     --glow-strength: 0.55;
+        }
+        .scene[data-sky="dusk"] {
+            --sky-top: #4a4c86;  --sky-low: #f7ad7c;  --sun: #ffcf8a;
+            --cloud: #f0a48e;    --stone: #d3ae95;    --roof: #5a2d28;
+            --wall: #8c4636;     --wall-dark: #7a3b30; --pane: #b77467;
+            --glass-top: #34375c; --frame: #d8bfa8;   --hedge: #5d6660;
+            --lawn: #4c6b40;     --path: #b8957a;     --leaf: #345a35;
+            --bloom: #b93422;    --bark: #452f2a;     --iron: #1a1c28;
+            --clock: #ffeccb;    --glow-strength: 0.85;
+        }
+        .scene[data-sky="night"] {
+            --sky-top: #0b1230;  --sky-low: #35467a;  --sun: #f2efdf;
+            --cloud: #46557f;    --stone: #7f7f92;    --roof: #2c2332;
+            --wall: #52343d;     --wall-dark: #462c37; --pane: #2b3a63;
+            --glass-top: #10172f; --frame: #77788e;   --hedge: #22334c;
+            --lawn: #21392f;     --path: #5f5f6b;     --leaf: #1f3d33;
+            --bloom: #7a2630;    --bark: #2a2129;     --iron: #0b0e1a;
+            --clock: #ffe9b0;    --glow-strength: 1;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) clamp(400px, 34vw, 560px);
+            background: var(--panel);
+            color: var(--ink);
+            font-family: var(--font-body);
+            font-size: 1rem;
+            line-height: 1.5;
+        }
+
+        .hide { display: none !important; }
+
+        /* ---------- Campus scene ---------- */
+        .scene {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow: hidden;
+            background: linear-gradient(var(--sky-top), var(--sky-low) 82%);
+            user-select: none;
+        }
+        .defs { position: absolute; }
+
+        /* Each layer is moved as one flat picture, so the motion stays smooth */
+        .world {
+            position: absolute;
+            inset: 0 0 -8px;                /* spare ground for the pointer movement */
+            transform-origin: 50% 80%;
+            transition: transform 1.8s cubic-bezier(0.3, 0, 0.2, 1);
+        }
+        .layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: visible;              /* wide screens simply see more campus */
+            pointer-events: none;
+            will-change: translate;
+        }
+        .layer, .sun { transition: translate 0.5s ease-out; }
+
+        .stars { opacity: 0; fill: #ffffff; }
+        .scene[data-sky="night"] .stars { opacity: 1; }
+
+        .sun {
+            position: absolute;
+            width: clamp(40px, 6vw, 78px);
+            aspect-ratio: 1;
+            margin: clamp(-39px, -3vw, -20px) 0 0 clamp(-39px, -3vw, -20px);
+            border-radius: 50%;
+            background: radial-gradient(#ffffff, var(--sun) 70%);
+            box-shadow: 0 0 50px 18px color-mix(in srgb, var(--sun) 70%, transparent),
+                        0 0 160px 70px color-mix(in srgb, var(--sun) 28%, transparent);
+            cursor: pointer;
+        }
+        .scene[data-sky="night"] .sun {     /* moon with its darker seas */
+            background:
+                radial-gradient(circle at 34% 36%, #b9b8b480 0 6%, transparent 20%),
+                radial-gradient(circle at 56% 28%, #bdbcb870 0 4%, transparent 18%),
+                radial-gradient(circle at 62% 56%, #b4b3b070 0 8%, transparent 28%),
+                radial-gradient(circle at 36% 66%, #c0bfbb60 0 4%, transparent 20%),
+                radial-gradient(circle at 38% 35%, #fffdf2, #e2dfd0 62%, #a9a9b0);
+            box-shadow: 0 0 34px 6px #dfe6ff55, 0 0 130px 50px #b9c8ff26;
+        }
+
+        .clouds { opacity: 0.92; animation: drift 90s ease-in-out infinite alternate; }
+        .scene[data-sky="night"] .clouds { opacity: 0.5; }
+        @keyframes drift { from { transform: translateX(-3%); } to { transform: translateX(6%); } }
+
+        /* Three shades of every plant, from shadow to sunlight */
+        .leaf-0  { fill: color-mix(in srgb, var(--leaf), #04101a 42%); }
+        .leaf-1  { fill: var(--leaf); }
+        .leaf-2  { fill: color-mix(in srgb, var(--leaf), #e9e08a 26%); }
+        .bloom-0 { fill: color-mix(in srgb, var(--bloom), #1a0410 38%); }
+        .bloom-1 { fill: var(--bloom); }
+        .bloom-2 { fill: color-mix(in srgb, var(--bloom), #ffb45c 32%); }
+        .hedge-0 { fill: color-mix(in srgb, var(--hedge), #04101a 24%); }
+        .hedge-1 { fill: var(--hedge); }
+        .hedge-2 { fill: color-mix(in srgb, var(--hedge), #f3eca8 18%); }
+        .distant { opacity: 0.75; }
+        .wood    { fill: none; stroke: var(--bark); stroke-linecap: round; }
+        .blade-0, .blade-1 { fill: none; stroke-width: 1.1; stroke-linecap: round; }
+        .blade-0 { stroke: color-mix(in srgb, var(--lawn), #04101a 32%); }
+        .blade-1 { stroke: color-mix(in srgb, var(--lawn), #f0ec9a 20%); }
+
+        /* Things that can be clicked */
+        .window, .lamp, .gate, .tree .shake { pointer-events: auto; cursor: pointer; }
+        .halo, .door-halo { pointer-events: none; }
+        .shake { transform-box: fill-box; transform-origin: 50% 100%; }
+
+        .light, .halo, .door-halo, .door-light, .path-light { opacity: 0; transition: opacity 0.5s ease; }
+        .window:hover .light { opacity: 0.35; }
+        .window.lit .light { opacity: 1; }
+        .window.lit .halo { opacity: calc(var(--glow-strength) * 0.75); }
+
+        /* Lamps are lit after dark; a click switches them the other way */
+        .scene:not([data-sky="day"]) .lamp:not(.switched) .light,
+        .scene[data-sky="day"] .lamp.switched .light { opacity: 1; }
+        .scene:not([data-sky="day"]) .lamp:not(.switched) .halo,
+        .scene[data-sky="day"] .lamp.switched .halo { opacity: var(--glow-strength); }
+
+        .gate .leaf { fill: none; stroke: var(--iron); transform-box: fill-box; transition: transform 1.4s cubic-bezier(0.45, 0, 0.2, 1); }
+        .rail { fill: none; stroke: var(--iron); stroke-width: 1.8; }
+        .spear { fill: var(--iron); stroke: none; }
+        .shine { stroke: #ffffff; stroke-opacity: 0.16; stroke-width: 0.6; }
+        .leaf-left  { transform-origin: 0% 100%; }
+        .leaf-right { transform-origin: 100% 100%; }
+
+        .gate:hover .leaf-left  { transform: skewY(1.2deg) scaleX(0.95); }
+        .gate:hover .leaf-right { transform: skewY(-1.2deg) scaleX(0.95); }
+
+        #secondHand { transition: transform 0.16s cubic-bezier(0.3, 1.8, 0.6, 1); }
+
+        /* Signed in: the gate swings open and we move towards the door */
+        .scene.open .leaf-left  { transform: skewY(9deg) scaleX(0.2); }
+        .scene.open .leaf-right { transform: skewY(-9deg) scaleX(0.2); }
+        .scene.open :is(.door-light, .door-halo) { opacity: 1; transition-delay: 0.3s; }
+        .scene.open .path-light { opacity: 0.4; transition: opacity 1s ease 0.5s; }
+        .scene.open .world { transform: scale(1.24); }
+
+        /* Refused: the gate rattles but stays shut */
+        .scene.refused .gate { animation: rattle 0.45s ease-in-out; }
+        @keyframes rattle {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-3px); }
+            40%, 80% { transform: translateX(3px); }
+        }
+
+        /* Birds by day, fireflies by night */
+        .birds { position: absolute; top: 24%; left: -8%; pointer-events: none; animation: fly 38s linear infinite; }
+        .birds i { position: absolute; width: 15px; height: 6px; animation: flap 0.7s ease-in-out infinite alternate; }
+        .birds i::before, .birds i::after {
+            content: ''; position: absolute; width: 8px; height: 6px;
+            border-top: 1.6px solid var(--iron); border-radius: 60% 60% 0 0;
+        }
+        .birds i::after { left: 7px; }
+        .birds i:nth-child(2) { left: -30px; top: 15px; scale: 0.8; animation-delay: -0.3s; }
+        .birds i:nth-child(3) { left: -52px; top: -4px; scale: 0.7; animation-delay: -0.5s; }
+        .scene[data-sky="night"] .birds { display: none; }
+        @keyframes fly { 0% { transform: translate(0, 0); } 60%, 100% { transform: translate(78vw, -9vh); } }
+        @keyframes flap { to { transform: scaleY(0.6); } }
+
+        .fireflies { display: none; position: absolute; inset: 0; pointer-events: none; }
+        .scene[data-sky="night"] .fireflies { display: block; }
+        .fireflies i {
+            position: absolute; width: 3px; height: 3px; border-radius: 50%;
+            background: #f3ff9c; box-shadow: 0 0 8px 3px #d8f06a88;
+            animation: wander 10s ease-in-out infinite;
+        }
+        @keyframes wander {
+            0%, 100% { transform: translate(0, 0); opacity: 0; }
+            20% { opacity: 1; } 35% { opacity: 0.15; }
+            50% { transform: translate(46px, -38px); opacity: 0.9; }
+            70% { opacity: 0.1; } 85% { transform: translate(-22px, -16px); opacity: 0.8; }
+        }
+
+        .petal { position: absolute; width: 8px; height: 5px; border-radius: 80% 10% 80% 20%; pointer-events: none; }
+
+        /* ---------- Form panel ---------- */
+        .panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 32px clamp(24px, 4vw, 64px);
+        }
+
+        .form-content, .success-msg { width: 100%; max-width: 400px; margin: 0 auto; }
+
+        h1, h2 {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: clamp(2rem, 3vw, 2.6rem);
+            line-height: 1.1;
+            text-wrap: balance;
+        }
+
+        .hint { color: var(--ink-soft); margin: 4px 0 22px; }
+
+        .input-group { margin-bottom: 14px; }
+
+        .input-group label { display: block; font-weight: 600; margin-bottom: 4px; }
+
+        .input-group input {
+            width: 100%;
+            height: 48px;
+            padding: 0 14px;
+            border: 1.5px solid var(--line);
+            border-radius: 8px;
+            background: var(--panel);
+            color: var(--ink);
+            font: inherit;
+            transition: border-color 0.2s ease;
+        }
+        .input-group input::placeholder { color: #6d769c; }
+        .input-group input:hover { border-color: var(--ink-soft); }
+        .input-group input:focus-visible {
+            border-color: var(--ink);
+            outline: 3px solid var(--glow);
+            outline-offset: 0;
+        }
+        .input-group input.error { border-color: var(--error-color); background: #fff6f4; }
+
+        .password-box { position: relative; }
+        .password-box input { padding-right: 72px; }
+        .reveal {
+            position: absolute;
+            inset: 4px 4px 4px auto;
+            width: 60px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--ink);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .note { font-size: 0.9rem; margin-top: 4px; }
+        .note:empty { display: none; }
+        .note.bad { color: var(--error-color); }
+        .note.good { color: var(--ok-color); }
+
+        .form-error {
+            color: var(--error-color);
+            font-weight: 600;
+            margin: 4px 0 12px;
+            overflow-wrap: anywhere;
+        }
+        .form-error:empty { display: none; }
+
+        .btn-submit {
+            width: 100%;
+            height: 50px;
+            margin-top: 6px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--brick);
+            color: #ffffff;
+            font: inherit;
+            font-size: 1.06rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+        .btn-submit:hover { background: var(--brick-hover); }
+        .btn-submit:active { transform: translateY(1px); }
+        .btn-submit:disabled { background: #6d5a66; cursor: progress; }
+
+        .switch { margin-top: 18px; color: var(--ink-soft); }
+        .switch button {
+            border: 0;
+            padding: 4px;
+            border-radius: 4px;
+            background: none;
+            color: var(--ink);
+            font: inherit;
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+        }
+
+        .btn-submit:focus-visible, .reveal:focus-visible, .switch button:focus-visible {
+            outline: 3px solid var(--ink);
+            outline-offset: 2px;
+        }
+
+        .success-msg { display: none; }
+        .success-msg.show { display: block; animation: arrive 0.5s ease 0.35s backwards; }
+        .success-msg p { margin-top: 8px; font-size: 1.1rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+        @keyframes arrive { from { opacity: 0; } }
+
+        /* ---------- Phones and small tablets ---------- */
+        @media (max-width: 820px) {
+            body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+            .scene { position: relative; height: clamp(190px, 34vh, 320px); }
+            .panel { justify-content: flex-start; padding: 24px 24px 40px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+            .scene.open .world { transform: none; }
+            .fireflies i { opacity: 0.8; }
+            .birds { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Campus illustration: decorative, so hidden from screen readers. Drawn by the campus script. -->
+<div class="scene" id="scene" data-sky="day" aria-hidden="true">
+    <svg class="defs" width="0" height="0"><defs id="campusDefs"></defs></svg>
+    <div class="world" id="world">
+        <svg class="layer stars" id="starLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <div class="sun" id="sun"></div>
+        <svg class="layer clouds" id="cloudLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <div class="birds"><i></i><i></i><i></i></div>
+        <svg class="layer" id="farLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <svg class="layer" id="hallLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <svg class="layer tree" id="flameTree" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <svg class="layer tree" id="mangoTree" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <svg class="layer" id="gateLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <div class="fireflies" id="fireflies"></div>
+    </div>
+</div>
+
+
+<main class="panel" id="loginContainer">
+    <div role="status">
+        <div class="success-msg" id="successMsg">
+            <h2 id="successText"></h2>
+            <p id="successSubText"></p>
+        </div>
+    </div>
+
+    <form class="form-content" id="signInForm" novalidate onsubmit="event.preventDefault(); handleSignIn()">
+        <h1 id="greeting">Welcome</h1>
+        <p class="hint">Sign in to the student portal.</p>
+
+        <div class="input-group">
+            <label for="signInReg">Registration number</label>
+            <input type="text" id="signInReg" name="signInReg" autocomplete="off" placeholder="REG-1001" autocapitalize="none" spellcheck="false" aria-describedby="signInRegNote" required>
+            <p class="note" id="signInRegNote" aria-live="polite"></p>
+        </div>
+        <div class="input-group">
+            <label for="signInUserOrEmail">Username or email</label>
+            <input type="text" id="signInUserOrEmail" name="signInUserOrEmail" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="signInUserOrEmailNote" required>
+            <p class="note" id="signInUserOrEmailNote" aria-live="polite"></p>
+        </div>
+        <div class="input-group">
+            <label for="signInPass">Password</label>
+            <div class="password-box">
+                <input type="password" id="signInPass" name="signInPass" autocomplete="current-password" aria-describedby="signInPassNote" required>
+                <button type="button" class="reveal" aria-label="Show password">Show</button>
+            </div>
+            <p class="note" id="signInPassNote" aria-live="polite"></p>
+        </div>
+
+        <p class="form-error" role="alert"></p>
+        <button type="submit" class="btn-submit">Sign in</button>
+        <p class="switch">New here? <button type="button" onclick="toggleForms()">Create an account</button></p>
+    </form>
+
+    <form class="form-content hide" id="signUpForm" novalidate onsubmit="event.preventDefault(); handleSignUp()">
+        <h1>Create an account</h1>
+        <p class="hint">You need your registration number.</p>
+
+        <div class="input-group">
+            <label for="signUpReg">Registration number</label>
+            <input type="text" id="signUpReg" name="signUpReg" autocomplete="off" placeholder="REG-1001" autocapitalize="none" spellcheck="false" aria-describedby="signUpRegNote" required>
+            <p class="note" id="signUpRegNote" aria-live="polite"></p>
+        </div>
+        <div class="input-group">
+            <label for="signUpUser">Username</label>
+            <input type="text" id="signUpUser" name="signUpUser" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="signUpUserNote" required>
+            <p class="note" id="signUpUserNote" aria-live="polite"></p>
+        </div>
+        <div class="input-group">
+            <label for="signUpEmail">Email</label>
+            <input type="email" id="signUpEmail" name="signUpEmail" autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="signUpEmailNote" required>
+            <p class="note" id="signUpEmailNote" aria-live="polite"></p>
+        </div>
+        <div class="input-group">
+            <label for="signUpPass">Password</label>
+            <div class="password-box">
+                <input type="password" id="signUpPass" name="signUpPass" autocomplete="new-password" aria-describedby="signUpPassNote" required>
+                <button type="button" class="reveal" aria-label="Show password">Show</button>
+            </div>
+            <p class="note" id="signUpPassNote" aria-live="polite"></p>
+        </div>
+        <div class="input-group">
+            <label for="signUpConfirmPass">Confirm password</label>
+            <div class="password-box">
+                <input type="password" id="signUpConfirmPass" name="signUpConfirmPass" autocomplete="new-password" data-matches="signUpPass" aria-describedby="signUpConfirmPassNote" required>
+                <button type="button" class="reveal" aria-label="Show password">Show</button>
+            </div>
+            <p class="note" id="signUpConfirmPassNote" aria-live="polite"></p>
+        </div>
+
+        <p class="form-error" role="alert"></p>
+        <button type="submit" class="btn-submit">Create account</button>
+        <p class="switch">Already have an account? <button type="button" onclick="toggleForms()">Sign in</button></p>
+    </form>
+</main>
+
+<script>
+    // ---------- Campus illustration ----------
+    // Everything organic (leaves, bricks, grass) is grown from a seeded random
+    // generator, so the drawing looks natural but is identical on every visit.
+    let seed = 11;
+    function rnd(min = 0, max = 1) {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return min + (seed / 4294967296) * (max - min);
+    }
+    const $ = id => document.getElementById(id);
+    const n = value => value.toFixed(1);
+    const times = (count, fn) => Array.from({ length: count }, (_, i) => fn(i)).join('');
+
+    // An arched opening: x, y is the top left corner
+    const arch = (x, y, w, h) => `M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}Z`;
+
+    // Scatter small pointed leaves over soft blobs. Leaves facing the light are paler.
+    function foliage(blobs, count, size, name) {
+        const tones = ['', '', ''];
+        for (let i = 0; i < count; i++) {
+            const b = blobs[Math.floor(rnd(0, blobs.length))];
+            const angle = rnd(0, Math.PI * 2);
+            const reach = Math.sqrt(rnd()) * 1.12;
+            const x = b.x + Math.cos(angle) * reach * b.rx;
+            const y = b.y + Math.sin(angle) * reach * b.ry;
+            const light = -Math.sin(angle) * reach - Math.cos(angle) * reach * 0.4 + rnd(-0.6, 0.6);
+            const tone = light > 0.55 ? 2 : light > -0.25 ? 1 : 0;
+            const turn = rnd(0, Math.PI * 2), s = size * rnd(0.7, 1.4);
+            const dx = Math.cos(turn) * s, dy = Math.sin(turn) * s;
+            tones[tone] += `M${n(x - dx)} ${n(y - dy)}Q${n(x - dy * 0.7)} ${n(y + dx * 0.7)} ${n(x + dx)} ${n(y + dy)}Q${n(x + dy * 0.7)} ${n(y - dx * 0.7)} ${n(x - dx)} ${n(y - dy)}Z`;
+        }
+        return tones.map((d, i) => `<path class="${name}-${i}" d="${d}"/>`).join('');
+    }
+    const blobShapes = (blobs, name) => blobs.map(b =>
+        `<ellipse class="${name}" cx="${n(b.x)}" cy="${n(b.y)}" rx="${n(b.rx * 0.92)}" ry="${n(b.ry * 0.9)}"/>`).join('');
+
+    // Grow a branching trunk and report where the branches end
+    function growTree(x, y, length, width, spread, depth) {
+        const tips = [];
+        let wood = '';
+        (function branch(x, y, angle, length, width, depth) {
+            const x2 = x + Math.cos(angle) * length, y2 = y + Math.sin(angle) * length;
+            const bend = rnd(-0.12, 0.12) * length;
+            wood += `<path d="M${n(x)} ${n(y)}Q${n((x + x2) / 2 + bend)} ${n((y + y2) / 2)} ${n(x2)} ${n(y2)}" stroke-width="${n(width)}"/>`;
+            if (depth <= 2) tips.push({ x: x2, y: y2 });
+            if (!depth) return;
+            const forks = depth > 2 ? 2 : 3;
+            for (let i = 0; i < forks; i++) {
+                const lean = (i / (forks - 1) - 0.5) * 2 * spread + rnd(-0.12, 0.12);
+                branch(x2, y2, angle + lean, length * rnd(0.62, 0.8), width * 0.62, depth - 1);
+            }
+        })(x, y, -Math.PI / 2 + rnd(-0.05, 0.05), length, width, depth);
+        return { tips, wood: `<g class="wood">${wood}</g>` };
+    }
+
+    function grass(count, fromX, toX, fromY, toY, height, skipPath) {
+        const tones = ['', ''];
+        for (let i = 0; i < count; i++) {
+            const x = rnd(fromX, toX), y = rnd(fromY, toY);
+            // The path widens from 34 to 165 on each side between y 735 and 960
+            if (skipPath && Math.abs(x - 400) < 38 + (y - 735) * 0.6) continue;
+            const h = height * rnd(0.5, 1.2);
+            tones[i % 2] += `M${n(x)} ${n(y)}q${n(rnd(-1, 1))} ${n(-h * 0.6)} ${n(rnd(-3, 3))} ${n(-h)}`;
+        }
+        return `<path class="blade-0" d="${tones[0]}"/><path class="blade-1" d="${tones[1]}"/>`;
+    }
+
+    function drawDefs() {
+        const stops = list => list.map(([at, color, alpha = 1]) =>
+            `<stop offset="${at}" style="stop-color:${color};stop-opacity:${alpha}"/>`).join('');
+        const down = (id, list) => `<linearGradient id="${id}" x2="0" y2="1">${stops(list)}</linearGradient>`;
+        const across = (id, list) => `<linearGradient id="${id}">${stops(list)}</linearGradient>`;
+        const glow = (id, list) => `<radialGradient id="${id}">${stops(list)}</radialGradient>`;
+
+        let bricks = '';
+        for (let row = 0; row < 12; row++) {
+            for (let col = -1; col < 8; col++) {
+                // same tint on both sides of the tile edge, so the seam is invisible
+                const tint = Math.sin((row * 13 + (((col + 8) % 8) * 7)) * 12.9898) * 0.5 + 0.5;
+                const x = col * 11 + (row % 2 ? 5.5 : 0);
+                bricks += `<rect x="${x + 0.4}" y="${row * 5 + 0.4}" width="10.2" height="4.2" fill="${tint > 0.5 ? '#fff' : '#000'}" opacity="${n(Math.abs(tint - 0.5) * 2) * 0.085}"/>`;
+            }
+        }
+        const joints = times(12, r => `M0 ${r * 5}H88` + times(9, c => `M${c * 11 + (r % 2 ? 5.5 : 0)} ${r * 5}v5`));
+        const brick = (id, color) => `<pattern id="${id}" width="88" height="60" patternUnits="userSpaceOnUse">
+            <rect width="88" height="60" style="fill:var(${color})"/>${bricks}
+            <path d="${joints}" stroke="#000" stroke-opacity=".17" stroke-width=".7"/></pattern>`;
+
+        $('campusDefs').innerHTML =
+            brick('brick', '--wall') + brick('brickDark', '--wall-dark') +
+            `<pattern id="tiles" width="12" height="14" patternUnits="userSpaceOnUse">
+                <rect width="12" height="14" style="fill:var(--roof)"/>
+                <path d="M0 0v3a3 3 0 0 0 6 0V0M6 0v3a3 3 0 0 0 6 0V0M-3 7v3a3 3 0 0 0 6 0V7M3 7v3a3 3 0 0 0 6 0V7M9 7v3a3 3 0 0 0 6 0V7" fill="#fff" fill-opacity=".05" stroke="#000" stroke-opacity=".28" stroke-width=".8"/>
+            </pattern>` +
+            down('stone', [[0, 'var(--stone)'], [1, 'color-mix(in srgb, var(--stone), #000 22%)']]) +
+            down('lawn', [[0, 'color-mix(in srgb, var(--lawn), #fff 10%)'], [0.35, 'var(--lawn)'], [1, 'color-mix(in srgb, var(--lawn), #000 35%)']]) +
+            down('gravel', [[0, 'color-mix(in srgb, var(--path), #000 12%)'], [1, 'var(--path)']]) +
+            down('glass', [[0, 'var(--glass-top)'], [1, 'var(--pane)']]) +
+            down('shadeDown', [[0, '#0a0a1e', 0.5], [1, '#0a0a1e', 0]]) +
+            down('shadeUp', [[0, '#0a0a1e', 0], [1, '#0a0a1e', 0.38]]) +
+            down('haze', [[0, 'var(--sky-low)', 0], [1, 'var(--sky-low)', 0.75]]) +
+            down('cloud', [[0, 'var(--cloud)'], [1, 'color-mix(in srgb, var(--cloud), var(--sky-top) 45%)']]) +
+            across('sideLight', [[0, '#fff', 0.13], [0.45, '#fff', 0], [1, '#0a0a1e', 0.32]]) +
+            across('shadeRight', [[0, '#0a0a1e', 0.5], [1, '#0a0a1e', 0]]) +
+            glow('lit', [[0, '#fff3c9'], [0.55, '#ffd27a'], [1, '#e39a45']]) +
+            glow('halo', [[0, '#ffcf78', 0.6], [0.35, '#ffc060', 0.25], [1, '#ffb450', 0]]) +
+            glow('contact', [[0, '#05081a', 0.5], [1, '#05081a', 0]]) +
+            `<filter id="fluffy" x="-20%" y="-40%" width="140%" height="180%">
+                <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="4" seed="7"/>
+                <feDisplacementMap in="SourceGraphic" scale="34" xChannelSelector="R" yChannelSelector="G"/>
+                <feGaussianBlur stdDeviation="2.2"/>
+            </filter>`;
+    }
+
+    function drawSky() {
+        $('starLayer').innerHTML = times(190, () =>
+            `<circle cx="${n(rnd(-500, 1300))}" cy="${n(rnd(-250, 620))}" r="${n(rnd(0.4, 1.3))}" opacity="${n(rnd(0.3, 1))}"/>`);
+
+        const cloud = (x, y, s) => `<g filter="url(#fluffy)" fill="url(#cloud)">` +
+            [[0, 0, 62, 13], [-28, -9, 26, 14], [6, -18, 32, 21], [36, -8, 24, 13], [66, 1, 26, 8], [-60, 2, 24, 7]].map(([dx, dy, rx, ry]) =>
+                `<ellipse cx="${x + dx * s}" cy="${y + dy * s}" rx="${rx * s}" ry="${ry * s}"/>`).join('') + '</g>';
+        $('cloudLayer').innerHTML = cloud(165, 400, 0.95) + cloud(640, 440, 0.8) + cloud(-190, 470, 1.1) + cloud(960, 380, 1.2);
+    }
+
+    function drawTreeline() {
+        const row = (y, size, step) => {
+            const blobs = [];
+            for (let x = -700; x < 1500; x += step * rnd(0.6, 1.3)) {
+                blobs.push({ x, y: y - rnd(0, size * 0.9), rx: size * rnd(0.8, 1.4), ry: size * rnd(0.8, 1.3) });
+            }
+            return blobs;
+        };
+        const back = row(706, 26, 26), front = row(722, 20, 22);
+        $('farLayer').innerHTML =
+            `<g class="distant">${blobShapes(back, 'hedge-0')}${foliage(back, 2200, 3, 'hedge')}</g>` +
+            `<rect x="-900" y="610" width="2600" height="130" fill="url(#haze)"/>` +
+            `<rect class="hedge-0" x="-900" y="718" width="2600" height="16"/>` + blobShapes(front, 'hedge-0') + foliage(front, 2400, 3, 'hedge') +
+            `<rect x="-900" y="690" width="2600" height="50" fill="url(#haze)" opacity=".5"/>`;
+    }
+
+    function drawWindow(x, y, w, h) {
+        const cx = x + w / 2;
+        return `<g class="window">
+            <ellipse class="halo" cx="${cx}" cy="${y + h * 0.55}" rx="${w * 1.5}" ry="${h * 1.05}" fill="url(#halo)"/>
+            <path d="${arch(x - 5, y - 5, w + 10, h + 5)}" fill="url(#stone)"/>
+            <path d="M${cx - 4} ${y - 7}h8l-1.5 9h-5Z" fill="url(#stone)" stroke="#000" stroke-opacity=".2" stroke-width=".6"/>
+            <path d="${arch(x - 1, y - 1, w + 2, h + 1)}" fill="#0c0f22" opacity=".75"/>
+            <path d="${arch(x + 1, y + 1.5, w - 2, h - 1.5)}" fill="url(#glass)"/>
+            <path d="M${x + 2} ${y + h * 0.75}L${x + w - 3} ${y + h * 0.28}v${h * 0.2}L${x + 2} ${y + h * 0.97}Z" fill="#fff" opacity=".1"/>
+            <g class="light">
+                <path d="${arch(x + 1, y + 1.5, w - 2, h - 1.5)}" fill="url(#lit)"/>
+                <path d="M${x + 1} ${y + h}V${y + w / 2}q${w * 0.28} ${h * 0.1} ${w * 0.16} ${h - w / 2}ZM${x + w - 1} ${y + h}V${y + w / 2}q${-w * 0.28} ${h * 0.1} ${-w * 0.16} ${h - w / 2}Z" fill="#a3522a" opacity=".5"/>
+            </g>
+            <path d="M${cx} ${y + 1}V${y + h}M${x + 1} ${y + w / 2}H${x + w - 1}M${x + 1} ${y + h * 0.68}H${x + w - 1}" stroke="var(--frame)" stroke-width="1.7"/>
+            <path d="${arch(x - 1, y - 1, w + 2, h * 0.55)}" fill="url(#shadeDown)" opacity=".7"/>
+            <rect x="${x - 7}" y="${y + h}" width="${w + 14}" height="4.5" fill="url(#stone)"/>
+            <rect x="${x - 6}" y="${y + h + 4.5}" width="${w + 12}" height="5" fill="url(#shadeDown)" opacity=".7"/>
+        </g>`;
+    }
+
+    function drawHall() {
+        // Corner stones, alternately long and short
+        const quoins = (x, side, from, to) => {
+            let out = '';
+            for (let y = from, i = 0; y < to - 6; y += 10, i++) {
+                const w = i % 2 ? 8 : 13;
+                out += `<rect x="${side > 0 ? x : x - w}" y="${y}" width="${w}" height="9.2" fill="url(#stone)"/>`;
+            }
+            return out;
+        };
+        const cornice = (x, y, w) => `
+            <rect x="${x}" y="${y}" width="${w}" height="4" fill="url(#stone)"/>
+            <rect x="${x + 4}" y="${y + 4}" width="${w - 8}" height="5" fill="url(#stone)"/>
+            <rect x="${x + 12}" y="${y + 9}" width="${w - 24}" height="16" fill="url(#shadeDown)"/>`;
+        const columns = [156, 214, 272, 498, 556, 614];
+        const windows = columns.map(x => drawWindow(x, 572, 30, 48)).join('') + columns.map(x => drawWindow(x, 654, 30, 56)).join('');
+
+        const shrubs = [];
+        for (let x = 148; x < 655; x += rnd(9, 15)) {
+            if (Math.abs(x - 400) > 62) shrubs.push({ x, y: 733 - rnd(0, 4), rx: rnd(9, 14), ry: rnd(7, 11) });
+        }
+
+        $('hallLayer').innerHTML = `
+            <rect x="-900" y="730" width="2600" height="500" fill="url(#lawn)"/>
+            <ellipse cx="400" cy="740" rx="330" ry="16" fill="url(#contact)"/>
+
+            <!-- Wings -->
+            <rect x="140" y="544" width="520" height="194" fill="url(#brick)"/>
+            <path d="M126 546L164 506H636L674 546Z" fill="url(#tiles)"/>
+            <path d="M126 546L164 506H636L674 546Z" fill="url(#sideLight)"/>
+            <rect x="162" y="503" width="476" height="4.5" rx="2" fill="url(#stone)" opacity=".75"/>
+            <rect x="140" y="544" width="520" height="194" fill="url(#sideLight)"/>
+            ${quoins(140, 1, 556, 726)}${quoins(660, -1, 556, 726)}
+            ${cornice(130, 543, 540)}
+            <rect x="140" y="632" width="520" height="5" fill="url(#stone)"/>
+            <rect x="140" y="637" width="520" height="7" fill="url(#shadeDown)" opacity=".7"/>
+            <rect x="136" y="724" width="528" height="14" fill="url(#stone)"/>
+            <rect x="140" y="640" width="520" height="98" fill="url(#shadeUp)"/>
+
+            <g id="windows">${windows}</g>
+
+            <!-- Clock tower stands forward and throws a shadow on the right wing -->
+            <path d="M462 552L488 570V738H462Z" fill="url(#shadeRight)"/>
+            <rect x="338" y="432" width="124" height="306" fill="url(#brickDark)"/>
+            <rect x="338" y="432" width="124" height="306" fill="url(#sideLight)"/>
+            ${quoins(338, 1, 446, 726)}${quoins(462, -1, 446, 726)}
+            <path d="M400 340V368" stroke="var(--iron)" stroke-width="2"/>
+            <circle cx="400" cy="346" r="3.4" fill="var(--iron)"/>
+            <path d="M324 434Q378 410 400 356Q422 410 476 434Z" fill="url(#tiles)"/>
+            <path d="M400 356Q422 410 476 434H400Z" fill="#0a0a1e" opacity=".24"/>
+            ${cornice(326, 431, 148)}
+            ${cornice(332, 540, 136)}
+            ${[356, 391, 426].map(x => `<path d="${arch(x - 3, 568, 24, 56)}" fill="url(#stone)"/><path d="${arch(x, 571, 18, 53)}" fill="url(#glass)"/><path d="M${x + 9} 571v53M${x} 596h18" stroke="var(--frame)" stroke-width="1.4"/><path d="${arch(x, 571, 18, 26)}" fill="url(#shadeDown)"/><rect x="${x - 6}" y="624" width="30" height="4.5" fill="url(#stone)"/>`).join('')}
+
+            <!-- Clock -->
+            <circle cx="401" cy="492" r="35" fill="#05081a" opacity=".35"/>
+            <circle cx="400" cy="490" r="34" fill="url(#stone)"/>
+            <circle cx="400" cy="490" r="28" fill="var(--clock)" stroke="var(--iron)" stroke-width="1.5"/>
+            <path d="${times(12, i => { const a = i * Math.PI / 6, r = i % 3 ? 23 : 20; return `M${n(400 + Math.sin(a) * r)} ${n(490 - Math.cos(a) * r)}L${n(400 + Math.sin(a) * 25.5)} ${n(490 - Math.cos(a) * 25.5)}`; })}" stroke="var(--iron)" stroke-width="1.6"/>
+            <g transform="translate(400 490)">
+                <path id="hourHand" d="M-1.6 4L-1.1 -14L0 -17L1.1 -14L1.6 4Z" fill="var(--iron)"/>
+                <path id="minuteHand" d="M-1.2 5L-.8 -20L0 -24L.8 -20L1.2 5Z" fill="var(--iron)"/>
+                <path id="secondHand" d="M0 7V-24M0 7V3" fill="none" stroke="#c2321f" stroke-width=".9" stroke-linecap="round"/>
+                <circle r="2.4" fill="var(--iron)"/><circle r="1" fill="#c2321f"/>
+            </g>
+
+            <!-- Entrance -->
+            <ellipse class="door-halo" cx="400" cy="712" rx="105" ry="75" fill="url(#halo)"/>
+            <path d="${arch(361, 652, 78, 86)}" fill="url(#stone)"/>
+            <path d="${arch(367, 658, 66, 80)}" fill="#0c0f22" opacity=".6"/>
+            <path d="${arch(370, 661, 60, 77)}" fill="var(--bark)"/>
+            <path d="M400 661v77M377 700h16v28h-16zM407 700h16v28h-16zM371 692h58" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="1.6"/>
+            <path class="door-light" d="${arch(370, 661, 60, 77)}" fill="url(#lit)"/>
+            <path d="${arch(370, 661, 60, 40)}" fill="url(#shadeDown)"/>
+            <path d="M354 738h92v5h-92zM347 743h106v6H347z" fill="url(#stone)"/>
+            <path d="M354 743h92v2.5h-92z" fill="#000" opacity=".22"/>
+
+            ${blobShapes(shrubs, 'leaf-0')}${foliage(shrubs, 900, 2.4, 'leaf')}
+
+            <!-- Lawn and gravel path -->
+            ${grass(1500, -700, 1500, 752, 900, 6, true)}
+            <path d="M366 749H434C446 800 500 870 560 960H240C300 870 354 800 366 749Z" fill="url(#gravel)"/>
+            <g fill="#000" opacity=".2">${times(260, () => { const y = rnd(756, 900), half = 32 + (y - 749) * 0.55; return `<circle cx="${n(400 + rnd(-half, half))}" cy="${n(y)}" r="${n(rnd(0.4, 1.3))}"/>`; })}</g>
+            <path class="path-light" d="M370 749H430C440 800 480 870 520 960H280C320 870 360 800 370 749Z" fill="url(#lit)"/>`;
+    }
+
+    // Spreading roots, a soft shadow and long grass settle a trunk into the ground
+    const treeFoot = (x, w) => `<ellipse cx="${x + 14}" cy="798" rx="78" ry="9" fill="url(#contact)"/>
+        <path d="M${x - w / 2} 768Q${x - w / 2} 792 ${x - w * 1.3} 802H${x + w * 1.3}Q${x + w / 2} 792 ${x + w / 2} 768Z" fill="var(--bark)"/>`;
+
+    function drawTrees() {
+        const flame = growTree(40, 796, 62, 17, 0.6, 4);
+        const canopy = flame.tips.map(t => ({ x: t.x, y: t.y, rx: rnd(17, 26), ry: rnd(9, 14) }));
+        const blossom = canopy.map(b => ({ x: b.x, y: b.y - 6, rx: b.rx, ry: b.ry * 0.85 }));
+        $('flameTree').innerHTML = `${treeFoot(40, 17)}<g class="shake">${flame.wood}${blobShapes(canopy.slice(0, 24), 'leaf-0')}${foliage(canopy, 2000, 3, 'leaf')}${foliage(blossom, 2400, 2.6, 'bloom')}</g>${grass(110, 8, 76, 800, 807, 11)}`;
+
+        const mango = growTree(766, 796, 48, 15, 0.42, 4);
+        const crown = mango.tips.map(t => ({ x: t.x, y: t.y, rx: rnd(16, 24), ry: rnd(14, 21) }));
+        $('mangoTree').innerHTML = `${treeFoot(766, 15)}<g class="shake">${mango.wood}${blobShapes(crown, 'leaf-0')}${foliage(crown, 3600, 3.6, 'leaf')}</g>${grass(100, 738, 796, 800, 807, 11)}`;
+    }
+
+    function drawGate() {
+        // One gate leaf: spear-topped bars that rise towards the middle
+        const leaf = (hinge, dir) => {
+            const at = t => hinge + dir * t * 104;
+            const topAt = t => 758 - Math.sin(t * Math.PI / 2) * 34;
+            let bars = '', spears = '', rings = '';
+            for (let i = 0; i <= 11; i++) {
+                const t = i / 11, x = at(t), top = topAt(t);
+                bars += `M${n(x)} ${n(top)}V852`;
+                spears += `M${n(x)} ${n(top - 11)}l2.6 6l-2.6 6l-2.6-6Z`;
+                if (i < 11) rings += `<circle cx="${n(at((i + 0.5) / 11))}" cy="794" r="3.4"/>`;
+            }
+            const curve = offset => 'M' + Array.from({ length: 12 }, (_, i) => `${n(at(i / 11))} ${n(topAt(i / 11) + offset)}`).join('L');
+            const rails = `${curve(8)}M${at(0)} 789H${at(1)}M${at(0)} 799H${at(1)}M${at(0)} 846H${at(1)}`;
+            return `<path d="${bars}" stroke-width="2.3"/><path d="${rails}" stroke-width="2.8"/><g stroke-width="1.3">${rings}</g>
+                <path d="${spears}" class="spear"/><path d="${bars}" class="shine" transform="translate(-.7 0)"/>`;
+        };
+
+        // Low wall with railings on both sides
+        const fence = (from, to) => {
+            let bars = '', tips = '';
+            for (let x = from + 6; x < to; x += 10) { bars += `M${x} 778V818`; tips += `M${x} 769l2 5l-2 5l-2-5Z`; }
+            const w = to - from;
+            return `<path class="rail" d="${bars}M${from} 784H${to}M${from} 811H${to}"/><path class="spear" d="${tips}"/>
+                <rect x="${from}" y="822" width="${w}" height="34" fill="url(#brick)"/>
+                <rect x="${from}" y="822" width="${w}" height="34" fill="url(#shadeUp)"/>
+                <rect x="${from}" y="817" width="${w}" height="6" fill="url(#stone)"/>
+                <rect x="${from}" y="823" width="${w}" height="7" fill="url(#shadeDown)" opacity=".8"/>
+                <rect x="${from}" y="856" width="${w}" height="12" fill="url(#shadeDown)" opacity=".7"/>`;
+        };
+        const pillar = x => `
+            <ellipse cx="${x}" cy="864" rx="34" ry="7" fill="url(#contact)"/>
+            <rect x="${x - 16}" y="744" width="32" height="118" fill="url(#brickDark)"/>
+            <rect x="${x - 16}" y="744" width="32" height="118" fill="url(#sideLight)"/>
+            <path d="M${x - 19} 852h38v11h-38zM${x - 22} 738h44v7h-44zM${x - 18} 733h36v5h-36z" fill="url(#stone)"/>
+            <rect x="${x - 16}" y="745" width="32" height="10" fill="url(#shadeDown)"/>
+            <g class="lamp">
+                <circle class="halo" cx="${x}" cy="712" r="62" fill="url(#halo)"/>
+                <path d="M${x - 5} 733l2-5h6l2 5z" fill="var(--iron)"/>
+                <path d="M${x - 5} 727L${x - 8} 704H${x + 8}L${x + 5} 727Z" fill="url(#glass)" stroke="var(--iron)" stroke-width="1.4"/>
+                <path class="light" d="M${x - 5} 727L${x - 8} 704H${x + 8}L${x + 5} 727Z" fill="url(#lit)"/>
+                <path d="M${x} 704v23" stroke="var(--iron)" stroke-width="1"/>
+                <path d="M${x - 11} 704Q${x - 3} 700 ${x} 691Q${x + 3} 700 ${x + 11} 704Z" fill="var(--iron)"/>
+                <circle cx="${x}" cy="690" r="2" fill="var(--iron)"/>
+                <rect x="${x - 14}" y="686" width="28" height="48" fill="transparent"/>
+            </g>`;
+
+        $('gateLayer').innerHTML = `
+            ${fence(-900, 264)}${fence(536, 1700)}
+            <g class="gate"><rect x="294" y="715" width="212" height="140" fill="transparent"/>
+                <g class="leaf leaf-left">${leaf(296, 1)}</g><g class="leaf leaf-right">${leaf(504, -1)}</g>
+            </g>
+            ${pillar(278)}${pillar(522)}
+            ${grass(900, -700, 1500, 862, 870, 11, true)}${grass(1100, -700, 1500, 885, 912, 17, true)}`;
+    }
+
+    drawDefs();
+    drawSky();
+    drawTreeline();
+    drawHall();
+    drawTrees();
+    drawGate();
+    $('fireflies').innerHTML = times(14, () =>
+        `<i style="left:${n(rnd(4, 96))}%;top:${n(rnd(66, 95))}%;animation-delay:-${n(rnd(0, 12))}s;animation-duration:${n(rnd(8, 14))}s"></i>`);
+
+    // ---------- Playing with the scene ----------
+    const world = $('world');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+    // Nearer layers shift further as the pointer moves, which gives depth
+    const DEPTHS = { starLayer: 2, sun: 3, cloudLayer: 7, farLayer: 5, hallLayer: 9, flameTree: 15, mangoTree: 15, gateLayer: 20 };
+    document.addEventListener('pointermove', event => {
+        if (event.pointerType !== 'mouse' || calm.matches) return;
+        const x = 0.5 - event.clientX / innerWidth, y = 0.5 - event.clientY / innerHeight;
+        for (const [id, depth] of Object.entries(DEPTHS)) {
+            $(id).style.translate = `${n(x * depth * 2)}px ${n(y * depth * 0.5)}px`;
+        }
+    });
+
+    document.querySelectorAll('#windows .window').forEach(el =>
+        el.addEventListener('click', () => el.classList.toggle('lit')));
+    document.querySelectorAll('.lamp').forEach(el =>
+        el.addEventListener('click', () => el.classList.toggle('switched')));
+
+    // Shake a tree: blossoms or leaves drop from where it was touched
+    function shakeTree(tree, colors) {
+        tree.addEventListener('click', event => {
+            if (calm.matches) return;
+            const part = tree.querySelector('.shake');
+            part.getAnimations().forEach(a => a.cancel());
+            part.animate([0, 1.6, -1.3, 0.8, -0.4, 0].map(a => ({ transform: `skewX(${a}deg)` })), { duration: 900, easing: 'ease-out' });
+            const box = scene.getBoundingClientRect();
+            for (let i = 0; i < 20; i++) {
+                const petal = document.createElement('b');
+                petal.className = 'petal';
+                petal.style.left = event.clientX - box.left + (Math.random() - 0.5) * 130 + 'px';
+                petal.style.top = event.clientY - box.top + (Math.random() - 0.5) * 40 + 'px';
+                petal.style.background = `var(${colors[i % colors.length]})`;
+                scene.append(petal);
+                const fall = (box.bottom - event.clientY) * (0.7 + Math.random() * 0.25), drift = (Math.random() - 0.3) * 120;
+                petal.animate([
+                    { transform: 'translate(0, 0) rotate(0)', opacity: 1 },
+                    { transform: `translate(${drift}px, ${fall * 0.45}px) rotate(200deg) rotateX(60deg)`, opacity: 1, offset: 0.45 },
+                    { transform: `translate(${drift * 0.5}px, ${fall}px) rotate(420deg)`, opacity: 1, offset: 0.9 },
+                    { transform: `translate(${drift * 0.5}px, ${fall}px) rotate(420deg)`, opacity: 0 }
+                ], { duration: 2200 + Math.random() * 1800, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => petal.remove());
+            }
+        });
+    }
+
+    // ---------- Time of day ----------
+    const windowEls = [...document.querySelectorAll('#windows .window')];
+    const scene = document.getElementById('scene');
+    let chosenHour = null; // set by clicking the sun or moon
+
+    shakeTree($('flameTree'), ['--bloom', '--bloom', '--leaf']);
+    shakeTree($('mangoTree'), ['--leaf', '--bark']);
+    scene.querySelector('.gate').addEventListener('click', rattleGate);
+
+    // Sky, sun and greeting follow the visitor's own time.
+    // To preview another time, add ?hour=6, ?hour=17.5 or ?hour=21 to the address.
+    function updateTimeOfDay() {
+        const preview = parseFloat(new URLSearchParams(location.search).get('hour'));
+        const now = new Date();
+        const realHour = preview >= 0 && preview < 24 ? preview : now.getHours() + now.getMinutes() / 60;
+        const hour = chosenHour ?? realHour;
+
+        let sky = 'night';
+        if (hour >= 5 && hour < 7) sky = 'dawn';
+        else if (hour >= 7 && hour < 16.5) sky = 'day';
+        else if (hour >= 16.5 && hour < 18.5) sky = 'dusk';
+        scene.dataset.sky = sky;
+
+        // Sun crosses from 5:00 to 18:30, the moon covers the rest of the night
+        const isNight = sky === 'night'; // the moon stays high, clear of the roof
+        const progress = isNight ? ((hour + 24 - 18.5) % 24) / 10.5 : (hour - 5) / 13.5;
+        const sun = $('sun');
+        sun.style.left = (isNight ? 27 + progress * 46 : 10 + progress * 80) + '%';
+        sun.style.top = (isNight ? 14 : 62 - Math.sin(progress * Math.PI) * 48) + '%';
+
+        let greeting = 'Good evening';
+        if (realHour >= 5 && realHour < 12) greeting = 'Good morning';
+        else if (realHour >= 12 && realHour < 17) greeting = 'Good afternoon';
+        $('greeting').textContent = greeting;
+    }
+
+    // The tower clock always shows the real time and ticks once a second.
+    // Angles keep growing through the day, so no hand ever spins backwards at 12.
+    function tick() {
+        const now = new Date();
+        const seconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+        $('secondHand').style.transform = `rotate(${seconds * 6}deg)`;
+        $('minuteHand').style.transform = `rotate(${seconds / 10}deg)`;
+        $('hourHand').style.transform = `rotate(${seconds / 120}deg)`;
+        setTimeout(tick, 1000 - now.getMilliseconds()); // stay in step with the real second
+    }
+    tick();
+
+    // Click the sun or moon to move on to the next part of the day
+    $('sun').addEventListener('click', () => {
+        chosenHour = { dawn: 10, day: 17.4, dusk: 20, night: 6 }[scene.dataset.sky];
+        if (document.startViewTransition && !calm.matches) document.startViewTransition(updateTimeOfDay);
+        else updateTimeOfDay();
+    });
+
+    // Light the campus windows in step with how much of the form is filled in
+    function updateWindows(form) {
+        const inputs = [...form.querySelectorAll('input')];
+        const done = inputs.filter(input => {
+            const mustMatch = input.dataset.matches && document.getElementById(input.dataset.matches);
+            return input.value.trim() !== '' && (!mustMatch || mustMatch.value === input.value);
+        }).length;
+        const lit = Math.round(done / inputs.length * windowEls.length);
+        windowEls.forEach((el, i) => el.classList.toggle('lit', i < lit));
+    }
+
+    function openGate() { scene.classList.add('open'); }
+    function closeGate() { scene.classList.remove('open'); }
+
+    function rattleGate() {
+        scene.classList.remove('refused');
+        void scene.offsetWidth; // restart the animation on repeated attempts
+        scene.classList.add('refused');
+    }
+
+    // ---------- Form helpers ----------
+    function setNote(input, text, kind = 'bad') {
+        const note = document.getElementById(input.id + 'Note');
+        note.textContent = text;
+        note.className = 'note ' + kind;
+    }
+
+    function setFieldError(input, text) {
+        input.classList.toggle('error', Boolean(text));
+        input.setAttribute('aria-invalid', String(Boolean(text)));
+        setNote(input, text);
+    }
+
+    function showFormError(form, text) {
+        form.querySelector('.form-error').textContent = text;
+    }
+
+    // Clear old messages, then check each field. Returns true when it is fine to send.
+    function validate(form) {
+        showFormError(form, '');
+        const bad = [...form.querySelectorAll('input')].filter(input => {
+            const name = input.labels[0].textContent.toLowerCase();
+            let problem = '';
+            if (input.value.trim() === '') {
+                problem = input.dataset.matches ? 'Enter the password again.' : `Enter your ${name}.`;
+            } else if (input.type === 'email' && !input.validity.valid) {
+                problem = 'Enter a full email address, like name@example.com.';
+            } else if (input.dataset.matches && input.value !== document.getElementById(input.dataset.matches).value) {
+                problem = 'The passwords don’t match.';
+            }
+            setFieldError(input, problem);
+            return problem;
+        });
+        if (bad.length) {
+            bad[0].focus();
+            rattleGate();
+        }
+        return bad.length === 0;
+    }
+
+    function setBusy(form, busy, busyText) {
+        const button = form.querySelector('.btn-submit');
+        button.dataset.label ||= button.textContent;
+        button.disabled = busy;
+        button.textContent = busy ? busyText : button.dataset.label;
+    }
+
+    function resetForm(form) {
+        form.reset();
+        form.querySelectorAll('input').forEach(input => setFieldError(input, ''));
+        form.querySelectorAll('.reveal').forEach(button => setRevealed(button, false));
+        showFormError(form, '');
+        updateWindows(form);
+    }
+
+    function showSuccess(form, mainText, subText) {
+        form.classList.add('hide');
+        document.getElementById('successText').textContent = mainText;
+        document.getElementById('successSubText').textContent = subText;
+        document.getElementById('successMsg').classList.add('show');
+    }
+
+    function hideSuccess() {
+        document.getElementById('successMsg').classList.remove('show');
+    }
+
+    function setRevealed(button, revealed) {
+        button.previousElementSibling.type = revealed ? 'text' : 'password';
+        button.textContent = revealed ? 'Hide' : 'Show';
+        button.setAttribute('aria-label', revealed ? 'Hide password' : 'Show password');
+    }
+
+    document.querySelectorAll('.reveal').forEach(button => {
+        button.addEventListener('click', () => {
+            setRevealed(button, button.previousElementSibling.type === 'password');
+        });
+    });
+
+    document.querySelectorAll('form').forEach(form => {
+        form.addEventListener('input', event => {
+            setFieldError(event.target, '');
+            showFormError(form, '');
+            updateWindows(form);
+
+            // Say as soon as the two passwords agree
+            const confirm = form.querySelector('[data-matches]');
+            if (confirm && confirm.value) {
+                const same = confirm.value === document.getElementById(confirm.dataset.matches).value;
+                setFieldError(confirm, '');
+                if (same) setNote(confirm, 'Passwords match.', 'good');
+            }
+        });
+
+        // Caps Lock warning on password fields
+        form.querySelectorAll('.password-box input').forEach(input => {
+            const warning = 'Caps Lock is on.';
+            const note = document.getElementById(input.id + 'Note');
+            const check = event => {
+                if (!event.getModifierState) return; // autofill sends plain events
+                if (event.getModifierState('CapsLock')) {
+                    if (!note.textContent) setNote(input, warning);
+                } else if (note.textContent === warning) {
+                    setNote(input, '');
+                }
+            };
+            input.addEventListener('keydown', check);
+            input.addEventListener('keyup', check);
+            input.addEventListener('blur', () => {
+                if (note.textContent === warning) setNote(input, '');
+            });
+        });
+    });
+
+    updateTimeOfDay();
+    setInterval(updateTimeOfDay, 30000);
+
+    // ---------- Student portal: sign in and sign up ----------
+    const API_BASE_URL = '/api/students';
+    const signInForm = document.getElementById('signInForm');
+    const signUpForm = document.getElementById('signUpForm');
+
+    const MESSAGES = {
+        offline: 'Can’t reach the portal. Check your connection and try again.',
+        noServer: location.protocol === 'file:'
+            ? 'You opened this page as a file. Go to http://localhost:8080 in your browser instead.'
+            : 'The server isn’t running. Start it, then try again.',
+        server: 'The portal has a problem right now. Try again in a few minutes.',
+        noMatch: 'These details don’t match an account. Check all three and try again.',
+        signUp: 'The account wasn’t created. Check your details and try again.'
+    };
+
+    // Opened as a file (or on this computer), a failed request means the backend isn't running
+    function unreachable() {
+        const local = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+        return local ? MESSAGES.noServer : MESSAGES.offline;
+    }
+
+    function toggleForms() {
+        const showSignUp = signUpForm.classList.contains('hide');
+        signInForm.classList.toggle('hide', showSignUp);
+        signUpForm.classList.toggle('hide', !showSignUp);
+        const form = showSignUp ? signUpForm : signInForm;
+        updateWindows(form);
+        form.querySelector('input').focus();
+    }
+
+    // Use the server's own words only when they are a short, plain sentence
+    function readable(text, fallback) {
+        const clean = text.trim();
+        return clean && clean.length <= 200 && !/^[<{[]/.test(clean) ? clean : fallback;
+    }
+
+    function postJson(path, payload) {
+        return fetch(`${API_BASE_URL}${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+    }
+
+    function refuse(form, message) {
+        showFormError(form, message);
+        rattleGate();
+    }
+
+    // --- SIGN IN LOGIC ---
+    async function handleSignIn() {
+        if (!validate(signInForm)) return;
+
+        const payload = {
+            registration: document.getElementById('signInReg').value,
+            usernameOrEmail: document.getElementById('signInUserOrEmail').value,
+            password: document.getElementById('signInPass').value
+        };
+
+        setBusy(signInForm, true, 'Signing in…');
+        try {
+            const response = await postJson('/signin', payload);
+            if (response.ok) {
+                const data = await response.text();
+                showSuccess(signInForm, 'Welcome back', readable(data, 'You’re signed in.'));
+                openGate();
+
+                // There is no dashboard yet, so the page resets after 4 seconds.
+                // When you have one, replace this with: location.href = '/your-page';
+                setTimeout(() => {
+                    closeGate();
+                    hideSuccess();
+                    resetForm(signInForm);
+                    signInForm.classList.remove('hide');
+                }, 4000);
+            } else {
+                console.error('Sign in failed with status', response.status);
+                refuse(signInForm, response.status >= 500 ? MESSAGES.server : MESSAGES.noMatch);
+            }
+        } catch (error) {
+            console.error('Network Error:', error);
+            refuse(signInForm, unreachable());
+        } finally {
+            setBusy(signInForm, false);
+        }
+    }
+
+    // --- SIGN UP LOGIC ---
+    async function handleSignUp() {
+        if (!validate(signUpForm)) return;
+
+        const payload = {
+            registration: document.getElementById('signUpReg').value,
+            username: document.getElementById('signUpUser').value,
+            email: document.getElementById('signUpEmail').value,
+            password: document.getElementById('signUpPass').value,
+            confirmPassword: document.getElementById('signUpConfirmPass').value
+        };
+
+        setBusy(signUpForm, true, 'Creating account…');
+        try {
+            const response = await postJson('/signup', payload);
+            if (response.ok) {
+                showSuccess(signUpForm, 'Account created', 'Now sign in with your password.');
+
+                // Go to sign in with the details they just chose already filled in
+                setTimeout(() => {
+                    hideSuccess();
+                    resetForm(signUpForm);
+                    document.getElementById('signInReg').value = payload.registration;
+                    document.getElementById('signInUserOrEmail').value = payload.username;
+                    signInForm.classList.remove('hide');
+                    updateWindows(signInForm);
+                    document.getElementById('signInPass').focus();
+                }, 2500);
+            } else {
+                console.error('Sign up failed with status', response.status);
+                const text = await response.text();
+                refuse(signUpForm, response.status >= 500 ? MESSAGES.server : readable(text, MESSAGES.signUp));
+            }
+        } catch (error) {
+            console.error('Network Error:', error);
+            refuse(signUpForm, unreachable());
+        } finally {
+            setBusy(signUpForm, false);
+        }
+    }
+</script>
+</body>
+</html>

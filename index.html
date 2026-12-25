@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Page</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@700&family=Hind+Siliguri:wght@400;600&display=swap">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Campus illustration: decorative, so hidden from screen readers. Drawn by the campus script. -->
+<div class="scene" id="scene" data-sky="day" aria-hidden="true">
+    <svg class="defs" width="0" height="0"><defs id="campusDefs"></defs></svg>
+    <div class="world" id="world">
+        <svg class="layer stars" id="starLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <div class="sun" id="sun"></div>
+        <svg class="layer clouds" id="cloudLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <div class="birds"><i></i><i></i><i></i></div>
+        <svg class="layer" id="farLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <svg class="layer" id="hallLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <svg class="layer tree" id="flameTree" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <svg class="layer tree" id="mangoTree" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <svg class="layer" id="gateLayer" viewBox="90 290 620 610" preserveAspectRatio="xMidYMax meet"></svg>
+        <div class="fireflies" id="fireflies"></div>
+    </div>
+</div>
+
+
+<main class="panel" id="loginContainer">
+    <div role="status">
+        <div class="success-msg" id="successMsg">
+            <h2 id="successText"></h2>
+            <p id="successSubText"></p>
+        </div>
+    </div>
+
+    <form class="form-content" id="formContent" novalidate onsubmit="event.preventDefault(); handleLogin()">
+        <h1 id="greeting">Welcome</h1>
+        <p class="hint">Demo login: use admin and 1234.</p>
+
+        <div class="input-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="usernameNote" required>
+            <p class="note" id="usernameNote" aria-live="polite"></p>
+        </div>
+        <div class="input-group">
+            <label for="password">Password</label>
+            <div class="password-box">
+                <input type="password" id="password" name="password" autocomplete="current-password" aria-describedby="passwordNote" required>
+                <button type="button" class="reveal" aria-label="Show password">Show</button>
+            </div>
+            <p class="note" id="passwordNote" aria-live="polite"></p>
+        </div>
+
+        <p class="form-error" role="alert"></p>
+        <button type="submit" class="btn-submit">Sign in</button>
+    </form>
+</main>
+
+<script src="campus.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

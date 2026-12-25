@@ -1,0 +1,341 @@
+/* ---------- Tokens ---------- */
+:root {
+    --brick: #a8452f;
+    --brick-hover: #8f3826;
+    --ink: #1f2a5a;
+    --ink-soft: #56608a;
+    --line: #aab3d0;
+    --panel: #ffffff;
+    --error-color: #b3261e;
+    --ok-color: #1c7a4a;
+    --glow: #ffd978;
+
+    --font-display: 'Baloo Da 2', 'Hind Siliguri', 'Trebuchet MS', sans-serif;
+    --font-body: 'Hind Siliguri', 'Segoe UI', Tahoma, sans-serif;
+}
+
+/* The campus is recoloured for the time of day. JavaScript sets data-sky. */
+.scene {
+    --sky-top: #4f9fd8;  --sky-low: #d8edf6;  --sun: #fff6cf;
+    --cloud: #ffffff;    --stone: #e8dac4;    --roof: #7d4031;
+    --wall: #b0583f;     --wall-dark: #a04c36;
+    --pane: #6d8ba6;     --glass-top: #33465f; --frame: #f3ebdd;
+    --hedge: #6f9a72;    --lawn: #6a9a4c;     --path: #d9c7a8;
+    --leaf: #477f3c;     --bloom: #dd3d22;    --bark: #64493a;
+    --iron: #23282f;     --clock: #fbf6e9;
+    --glow-strength: 0.12;
+}
+.scene[data-sky="dawn"] {
+    --sky-top: #7d9fd4;  --sky-low: #ffd8ba;  --sun: #ffe6a8;
+    --cloud: #fff0e4;    --stone: #ecd3bb;    --wall: #a9563f;
+    --wall-dark: #984a37; --pane: #c79c8c;    --glass-top: #4a5878;
+    --hedge: #7d9581;    --lawn: #658d50;     --path: #dabfa0;
+    --leaf: #44733f;     --glow-strength: 0.55;
+}
+.scene[data-sky="dusk"] {
+    --sky-top: #4a4c86;  --sky-low: #f7ad7c;  --sun: #ffcf8a;
+    --cloud: #f0a48e;    --stone: #d3ae95;    --roof: #5a2d28;
+    --wall: #8c4636;     --wall-dark: #7a3b30; --pane: #b77467;
+    --glass-top: #34375c; --frame: #d8bfa8;   --hedge: #5d6660;
+    --lawn: #4c6b40;     --path: #b8957a;     --leaf: #345a35;
+    --bloom: #b93422;    --bark: #452f2a;     --iron: #1a1c28;
+    --clock: #ffeccb;    --glow-strength: 0.85;
+}
+.scene[data-sky="night"] {
+    --sky-top: #0b1230;  --sky-low: #35467a;  --sun: #f2efdf;
+    --cloud: #46557f;    --stone: #7f7f92;    --roof: #2c2332;
+    --wall: #52343d;     --wall-dark: #462c37; --pane: #2b3a63;
+    --glass-top: #10172f; --frame: #77788e;   --hedge: #22334c;
+    --lawn: #21392f;     --path: #5f5f6b;     --leaf: #1f3d33;
+    --bloom: #7a2630;    --bark: #2a2129;     --iron: #0b0e1a;
+    --clock: #ffe9b0;    --glow-strength: 1;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(400px, 34vw, 560px);
+    background: var(--panel);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.hide { display: none !important; }
+
+/* ---------- Campus scene ---------- */
+.scene {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: hidden;
+    background: linear-gradient(var(--sky-top), var(--sky-low) 82%);
+    user-select: none;
+}
+.defs { position: absolute; }
+
+/* Each layer is moved as one flat picture, so the motion stays smooth */
+.world {
+    position: absolute;
+    inset: 0 0 -8px;                /* spare ground for the pointer movement */
+    transform-origin: 50% 80%;
+    transition: transform 1.8s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;              /* wide screens simply see more campus */
+    pointer-events: none;
+    will-change: translate;
+}
+.layer, .sun { transition: translate 0.5s ease-out; }
+
+.stars { opacity: 0; fill: #ffffff; }
+.scene[data-sky="night"] .stars { opacity: 1; }
+
+.sun {
+    position: absolute;
+    width: clamp(40px, 6vw, 78px);
+    aspect-ratio: 1;
+    margin: clamp(-39px, -3vw, -20px) 0 0 clamp(-39px, -3vw, -20px);
+    border-radius: 50%;
+    background: radial-gradient(#ffffff, var(--sun) 70%);
+    box-shadow: 0 0 50px 18px color-mix(in srgb, var(--sun) 70%, transparent),
+                0 0 160px 70px color-mix(in srgb, var(--sun) 28%, transparent);
+    cursor: pointer;
+}
+.scene[data-sky="night"] .sun {     /* moon with its darker seas */
+    background:
+        radial-gradient(circle at 34% 36%, #b9b8b480 0 6%, transparent 20%),
+        radial-gradient(circle at 56% 28%, #bdbcb870 0 4%, transparent 18%),
+        radial-gradient(circle at 62% 56%, #b4b3b070 0 8%, transparent 28%),
+        radial-gradient(circle at 36% 66%, #c0bfbb60 0 4%, transparent 20%),
+        radial-gradient(circle at 38% 35%, #fffdf2, #e2dfd0 62%, #a9a9b0);
+    box-shadow: 0 0 34px 6px #dfe6ff55, 0 0 130px 50px #b9c8ff26;
+}
+
+.clouds { opacity: 0.92; animation: drift 90s ease-in-out infinite alternate; }
+.scene[data-sky="night"] .clouds { opacity: 0.5; }
+@keyframes drift { from { transform: translateX(-3%); } to { transform: translateX(6%); } }
+
+/* Three shades of every plant, from shadow to sunlight */
+.leaf-0  { fill: color-mix(in srgb, var(--leaf), #04101a 42%); }
+.leaf-1  { fill: var(--leaf); }
+.leaf-2  { fill: color-mix(in srgb, var(--leaf), #e9e08a 26%); }
+.bloom-0 { fill: color-mix(in srgb, var(--bloom), #1a0410 38%); }
+.bloom-1 { fill: var(--bloom); }
+.bloom-2 { fill: color-mix(in srgb, var(--bloom), #ffb45c 32%); }
+.hedge-0 { fill: color-mix(in srgb, var(--hedge), #04101a 24%); }
+.hedge-1 { fill: var(--hedge); }
+.hedge-2 { fill: color-mix(in srgb, var(--hedge), #f3eca8 18%); }
+.distant { opacity: 0.75; }
+.wood    { fill: none; stroke: var(--bark); stroke-linecap: round; }
+.blade-0, .blade-1 { fill: none; stroke-width: 1.1; stroke-linecap: round; }
+.blade-0 { stroke: color-mix(in srgb, var(--lawn), #04101a 32%); }
+.blade-1 { stroke: color-mix(in srgb, var(--lawn), #f0ec9a 20%); }
+
+/* Things that can be clicked */
+.window, .lamp, .gate, .tree .shake { pointer-events: auto; cursor: pointer; }
+.halo, .door-halo { pointer-events: none; }
+.shake { transform-box: fill-box; transform-origin: 50% 100%; }
+
+.light, .halo, .door-halo, .door-light, .path-light { opacity: 0; transition: opacity 0.5s ease; }
+.window:hover .light { opacity: 0.35; }
+.window.lit .light { opacity: 1; }
+.window.lit .halo { opacity: calc(var(--glow-strength) * 0.75); }
+
+/* Lamps are lit after dark; a click switches them the other way */
+.scene:not([data-sky="day"]) .lamp:not(.switched) .light,
+.scene[data-sky="day"] .lamp.switched .light { opacity: 1; }
+.scene:not([data-sky="day"]) .lamp:not(.switched) .halo,
+.scene[data-sky="day"] .lamp.switched .halo { opacity: var(--glow-strength); }
+
+.gate .leaf { fill: none; stroke: var(--iron); transform-box: fill-box; transition: transform 1.4s cubic-bezier(0.45, 0, 0.2, 1); }
+.rail { fill: none; stroke: var(--iron); stroke-width: 1.8; }
+.spear { fill: var(--iron); stroke: none; }
+.shine { stroke: #ffffff; stroke-opacity: 0.16; stroke-width: 0.6; }
+.leaf-left  { transform-origin: 0% 100%; }
+.leaf-right { transform-origin: 100% 100%; }
+
+.gate:hover .leaf-left  { transform: skewY(1.2deg) scaleX(0.95); }
+.gate:hover .leaf-right { transform: skewY(-1.2deg) scaleX(0.95); }
+
+#secondHand { transition: transform 0.16s cubic-bezier(0.3, 1.8, 0.6, 1); }
+
+/* Signed in: the gate swings open and we move towards the door */
+.scene.open .leaf-left  { transform: skewY(9deg) scaleX(0.2); }
+.scene.open .leaf-right { transform: skewY(-9deg) scaleX(0.2); }
+.scene.open :is(.door-light, .door-halo) { opacity: 1; transition-delay: 0.3s; }
+.scene.open .path-light { opacity: 0.4; transition: opacity 1s ease 0.5s; }
+.scene.open .world { transform: scale(1.24); }
+
+/* Refused: the gate rattles but stays shut */
+.scene.refused .gate { animation: rattle 0.45s ease-in-out; }
+@keyframes rattle {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-3px); }
+    40%, 80% { transform: translateX(3px); }
+}
+
+/* Birds by day, fireflies by night */
+.birds { position: absolute; top: 24%; left: -8%; pointer-events: none; animation: fly 38s linear infinite; }
+.birds i { position: absolute; width: 15px; height: 6px; animation: flap 0.7s ease-in-out infinite alternate; }
+.birds i::before, .birds i::after {
+    content: ''; position: absolute; width: 8px; height: 6px;
+    border-top: 1.6px solid var(--iron); border-radius: 60% 60% 0 0;
+}
+.birds i::after { left: 7px; }
+.birds i:nth-child(2) { left: -30px; top: 15px; scale: 0.8; animation-delay: -0.3s; }
+.birds i:nth-child(3) { left: -52px; top: -4px; scale: 0.7; animation-delay: -0.5s; }
+.scene[data-sky="night"] .birds { display: none; }
+@keyframes fly { 0% { transform: translate(0, 0); } 60%, 100% { transform: translate(78vw, -9vh); } }
+@keyframes flap { to { transform: scaleY(0.6); } }
+
+.fireflies { display: none; position: absolute; inset: 0; pointer-events: none; }
+.scene[data-sky="night"] .fireflies { display: block; }
+.fireflies i {
+    position: absolute; width: 3px; height: 3px; border-radius: 50%;
+    background: #f3ff9c; box-shadow: 0 0 8px 3px #d8f06a88;
+    animation: wander 10s ease-in-out infinite;
+}
+@keyframes wander {
+    0%, 100% { transform: translate(0, 0); opacity: 0; }
+    20% { opacity: 1; } 35% { opacity: 0.15; }
+    50% { transform: translate(46px, -38px); opacity: 0.9; }
+    70% { opacity: 0.1; } 85% { transform: translate(-22px, -16px); opacity: 0.8; }
+}
+
+.petal { position: absolute; width: 8px; height: 5px; border-radius: 80% 10% 80% 20%; pointer-events: none; }
+
+/* ---------- Form panel ---------- */
+.panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 32px clamp(24px, 4vw, 64px);
+}
+
+.form-content, .success-msg { width: 100%; max-width: 400px; margin: 0 auto; }
+
+h1, h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2rem, 3vw, 2.6rem);
+    line-height: 1.1;
+    text-wrap: balance;
+}
+
+.hint { color: var(--ink-soft); margin: 4px 0 22px; }
+
+.input-group { margin-bottom: 14px; }
+
+.input-group label { display: block; font-weight: 600; margin-bottom: 4px; }
+
+.input-group input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    transition: border-color 0.2s ease;
+}
+.input-group input::placeholder { color: #6d769c; }
+.input-group input:hover { border-color: var(--ink-soft); }
+.input-group input:focus-visible {
+    border-color: var(--ink);
+    outline: 3px solid var(--glow);
+    outline-offset: 0;
+}
+.input-group input.error { border-color: var(--error-color); background: #fff6f4; }
+
+.password-box { position: relative; }
+.password-box input { padding-right: 72px; }
+.reveal {
+    position: absolute;
+    inset: 4px 4px 4px auto;
+    width: 60px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.note { font-size: 0.9rem; margin-top: 4px; }
+.note:empty { display: none; }
+.note.bad { color: var(--error-color); }
+.note.good { color: var(--ok-color); }
+
+.form-error {
+    color: var(--error-color);
+    font-weight: 600;
+    margin: 4px 0 12px;
+    overflow-wrap: anywhere;
+}
+.form-error:empty { display: none; }
+
+.btn-submit {
+    width: 100%;
+    height: 50px;
+    margin-top: 6px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--brick);
+    color: #ffffff;
+    font: inherit;
+    font-size: 1.06rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+.btn-submit:hover { background: var(--brick-hover); }
+.btn-submit:active { transform: translateY(1px); }
+.btn-submit:disabled { background: #6d5a66; cursor: progress; }
+
+.switch { margin-top: 18px; color: var(--ink-soft); }
+.switch button {
+    border: 0;
+    padding: 4px;
+    border-radius: 4px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.btn-submit:focus-visible, .reveal:focus-visible, .switch button:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.success-msg { display: none; }
+.success-msg.show { display: block; animation: arrive 0.5s ease 0.35s backwards; }
+.success-msg p { margin-top: 8px; font-size: 1.1rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+@keyframes arrive { from { opacity: 0; } }
+
+/* ---------- Phones and small tablets ---------- */
+@media (max-width: 820px) {
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .scene { position: relative; height: clamp(190px, 34vh, 320px); }
+    .panel { justify-content: flex-start; padding: 24px 24px 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .scene.open .world { transform: none; }
+    .fireflies i { opacity: 0.8; }
+    .birds { display: none; }
+}
